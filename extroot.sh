@@ -349,12 +349,21 @@ do_verify() {
     case "$_out" in
         *"Partition layout has changed"*)
             say ""
-            warn "结论：本次升级会【全盘重写】磁盘！"
-            say "      → 独立 overlay 分区($LABEL)会被覆盖，插件会丢"
+            if have_overlay_guard; then
+                ok "结论：本次升级会【整盘重写】，但当前固件带『升级保护补丁』(loticc-overlay-rescue)"
+                say "      → 写盘前记下盘上多出来的分区，写完后用 fdisk 按原起点/大小加回分区表"
+                say "      → 独立 overlay 分区($LABEL)的数据块在镜像末尾之后，分区表恢复后插件和设置都在"
+                say "      → 前提一：多出来的分区起点必须在新镜像末尾之外（落进镜像范围会被新镜像覆盖，补丁只告警放弃）"
+                say "      → 前提二：新固件自身也带这个补丁，下次升级才继续受保护"
+                say "         （新固件用 custom2 安装器打包就会自动打上补丁）"
+                return 0
+            fi
+            warn "结论：本次升级会【全盘重写】磁盘，而且当前固件没有升级保护补丁！"
+            say "      → 独立 overlay 分区($LABEL)会被分区表抹掉，重启后插件/设置回到内部 1G overlay"
             say "      处理办法："
             say "      1) 先备份  $UPPER_DIR  到外部（tar czf 后下载走）"
-            say "      2) 升级后重新运行 $0 migrate 把数据搬回"
-            say "      3) 或者改用『与当前磁盘布局一致』的安装器镜像（custom2 安装器已内置对齐逻辑）"
+            say "      2) 换用 custom2 安装器打包的固件（自带升级保护补丁），升级即可保留 overlay"
+            say "      3) 或者升级后重新运行 $0 migrate 把数据搬回"
             return 1
             ;;
     esac
@@ -362,6 +371,11 @@ do_verify() {
     say ""
     ok "结论：本次升级只写 p1/p2，独立 overlay 分区会保留（安全）"
     return 0
+}
+
+# 当前运行的固件有没有「整盘写后恢复额外分区」的补丁
+have_overlay_guard() {
+    grep -q 'loticc-overlay-rescue' /lib/upgrade/platform.sh 2>/dev/null
 }
 
 # ---------------------------------------------------------------- 状态判定
