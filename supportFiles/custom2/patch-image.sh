@@ -57,7 +57,7 @@ if ! unsquashfs -s "$WORK/root.sq" >/dev/null 2>&1; then
 fi
 
 echo "[3/6] 解包 rootfs ..."
-unsquashfs -q -d "$WORK/root" "$WORK/root.sq" >/dev/null
+unsquashfs -no-progress -d "$WORK/root" "$WORK/root.sq" >/dev/null
 
 # ---------------------------------------------------------------- 补丁 1：99-custom.sh 幂等
 TARGET="$WORK/root/etc/uci-defaults/99-custom.sh"
@@ -287,7 +287,7 @@ if [ "$CHANGED" = "0" ]; then
 fi
 
 echo "[4/6] 重新打包 squashfs（xz / 256K，与原镜像一致）..."
-mksquashfs "$WORK/root" "$WORK/new.sq" -comp xz -b 256K -noappend -quiet -processors "$(nproc)" >/dev/null
+mksquashfs "$WORK/root" "$WORK/new.sq" -comp xz -b 256K -noappend -no-progress -processors "$(nproc)" >/dev/null
 NEWBYTES=$(stat -c %s "$WORK/new.sq")
 echo "    新 squashfs: $((NEWBYTES / 1024 / 1024)) MB / p2 可用 $((P2SEC * 512 / 1024 / 1024)) MB"
 if [ "$NEWBYTES" -gt $((P2SEC * 512)) ]; then
