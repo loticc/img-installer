@@ -1,0 +1,33 @@
+#!/bin/sh /etc/rc.common
+# [loticc-guard] 开机自愈：把「升级不掉盘」补丁重新打进当前固件
+#
+# 为什么需要它：
+#   上传固件升级会整份替换 /lib/upgrade/platform.sh，打完补丁的系统升级到原厂
+#   固件后又变回原版逻辑，下一次升级照样整盘 dd、照样丢数据分区。这个脚本每次
+#   开机补一次，让保护跨固件版本延续下去（补丁器本身幂等，已打过就跳过）。
+#
+# 安装（两个文件都要持久化）：
+#   cp loticc-guard.sh   /usr/sbin/loticc-guard   && chmod +x /usr/sbin/loticc-guard
+#   cp loticc-guard-init /etc/init.d/loticc-guard && chmod +x /etc/init.d/loticc-guard
+#   /etc/init.d/loticc-guard enable
+#   cat >> /etc/sysupgrade.conf <<'EOF'
+#   /usr/sbin/loticc-guard
+#   /etc/init.d/loticc-guard
+#   EOF
+#
+# 注意：/etc/sysupgrade.conf 只影响「保留配置」的升级与 sysupgrade -b 备份；
+# squashfs 系统里这两个文件写在 overlay（p3）上，本来就不受升级影响。
+
+START=99
+
+start() {
+	[ -x /usr/sbin/loticc-guard ] || return 0
+	/usr/sbin/loticc-guard / >/dev/null 2>&1
+}
+
+boot() {
+	start
+}
+
+# 只处理开机，不注册 procd 实例
+USE_PROCD=0
